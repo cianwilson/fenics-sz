@@ -8,16 +8,32 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.6.dev0
 #   kernelspec:
-#     display_name: dolfinx-env (3.12.3.final.0)
+#     display_name: dolfinx-env (3.12.3)
 #     language: python
 #     name: python3
 # ---
 
+# %% [markdown]
+# # Slab Dehydration
+
+# %% [markdown]
+# Having created a python class to evaluate the solid water content of different lithologies (bulk compositions) we now need to connect those thermodynamic calculations to the thermal calculations of our models.  To do this we will create another python class representing and meshing the slab.
+
+# %% [markdown]
+# ## Implementation
+#
+# ### Preamble
+#
+# Let's start by adding the path to the modules in the `python` folder to the system path.
+
 # %% tags=["active-ipynb-py"]
-import sys, os, shutil
+import sys, os
 basedir = ''
 if "__file__" in globals(): basedir = os.path.dirname(__file__)
 sys.path.insert(0, os.path.join(basedir, os.path.pardir, os.path.pardir, 'python'))
+
+# %% [markdown]
+# And by importing all the required system modules.
 
 # %% tags=["active-ipynb-py"]
 import numpy as np
@@ -32,45 +48,18 @@ import requests
 from dataclasses import dataclass
 import itertools
 
+# %% [markdown]
+# As well as those we need from previous notebooks.
+
 # %% tags=["active-ipynb-py"]
 import fenics_sz.utils
 from fenics_sz.sz_problems.sz_params import allsz_params
 from fenics_sz.sz_problems.sz_slab import create_slab, plot_slab
-from fenics_sz.fluid_release.perple_x_class import PerpleXGrid
+from fenics_sz.fluid_release.perplex_grids import PerpleXGrid
 
 
-# %%
-# name = "03_British_Columbia"
-# resscale = 5.0
-
-# %%
-# szdict = allsz_params[name]
-# print("{}:".format(name))
-# print("{:<20} {:<10}".format('Key','Value'))
-# print("-"*85)
-# for k, v in allsz_params[name].items():
-#     if v is not None: print("{:<20} {}".format(k, v))
-
-# %% tags=["active-ipynb-py"]
-
-# %%
-# slab = create_slab(szdict['xs'], szdict['ys'], resscale, szdict['lc_depth'])
-# _ = plot_slab(slab)
-
-# %%
-# zipfilename = pathlib.Path(os.path.join(basedir, os.path.pardir, os.path.pardir, "data", "vankeken_wilson_peps_2023_TF_lowres_minimal.zip"))
-# if not zipfilename.is_file():
-#     zipfileurl = 'https://zenodo.org/records/13234021/files/vankeken_wilson_peps_2023_TF_lowres_minimal.zip'
-#     r = requests.get(zipfileurl, allow_redirects=True)
-#     open(zipfilename, 'wb').write(r.content)
-# assert hashlib.md5(open(zipfilename, 'rb').read()).hexdigest() == 'a8eca6220f9bee091e41a680d502fe0d'
-
-# %%
-# tffilename = os.path.join('vankeken_wilson_peps_2023_TF_lowres_minimal', 'sz_suite_td', szdict['dirname']+'_minres_2.00_cfl_2.00.vtu')
-# tffilepath = os.path.join(basedir, os.path.pardir, os.path.pardir, 'data')
-# with zipfile.ZipFile(zipfilename, 'r') as z:
-#     z.extract(tffilename, path=tffilepath)
-# tfgrid = pv.get_reader(os.path.join(tffilepath, tffilename)).read()
+# %% [markdown]
+# ### `SlabMesh` Class
 
 # %% tags=["active-ipynb-py"]
 @dataclass
@@ -84,11 +73,11 @@ class SlabMesh:
     cell_areas : np.typing.NDArray[np.float64]
 
 
+# %% [markdown]
+# ### `SlabDehydration` Class
+
 # %% tags=["active-ipynb-py"]
 class SlabDehydration:
-    """
-    
-    """
     def __init__(self, sres : float, tres : float, 
                  layer_thicknesses : (list[np.float64] | np.typing.NDArray[np.float64]), 
                  layer_h2os : list[np.int_], 
@@ -240,6 +229,9 @@ class SlabDehydration:
         valid_ind_f = len(coords) - np.argmax(above_base[::-1]) if np.any(above_base) else None
         return valid_ind_0, valid_ind_f
 
+
+# %% tags=["active-ipynb-py"]
+class SlabDehydration(SlabDehydration):
     @property
     def mesh(self):
         if not hasattr(self, '_mesh') or self._mesh is None:
@@ -348,6 +340,10 @@ class SlabDehydration:
             # be OK as the other things should be accesses through layer_cell_inds)
         return self._mesh
 
+
+
+# %% tags=["active-ipynb-py"]
+class SlabDehydration(SlabDehydration):
     def zsurface(self, x):
         return np.minimum(np.maximum(-self.slab.y[0]*(1.0 - x/max(self.coast_distance, np.finfo(float).eps)), 
                                      0.0), 
@@ -388,22 +384,25 @@ class SlabDehydration:
                         #  so only valid if rhom is used in slab as well as mantle)
         return self._Ps
 
+
+# %% tags=["active-ipynb-py"]
+class SlabDehydration(SlabDehydration):
     @property
-    def maxH2Os(self):
-        if not hasattr(self, '_maxH2Os') or self._maxH2Os is None:
-            self._maxH2Os = np.empty(self.mesh.cells.shape[0])
+    def max_c_s_H2O(self):
+        if not hasattr(self, '_max_c_s_H2O') or self._max_c_s_H2O is None:
+            self._max_c_s_H2O = np.empty(self.mesh.cells.shape[0])
             for cell_inds, h2ogrid in zip(self.mesh.layer_cell_inds, self.layer_h2os):
                 cell_inds_f = cell_inds.flatten()
-                self._maxH2Os[cell_inds_f] = h2ogrid.eval(self.Ps[cell_inds_f], self.Ts[cell_inds_f])['H2O']/100.0
-        return self._maxH2Os
+                self._max_c_s_H2O[cell_inds_f] = h2ogrid.eval(self.Ps[cell_inds_f], self.Ts[cell_inds_f])['c_s_H2O']/100.0
+        return self._max_c_s_H2O
     
     @property
-    def H2Os(self):
-        if not hasattr(self, '_H2Os') or self._H2Os is None:
-            self._H2Os = np.empty(self.mesh.cells.shape[0])
+    def c_s_H2Os(self):
+        if not hasattr(self, '_c_s_H2Os') or self._c_s_H2Os is None:
+            self._c_s_H2Os = np.empty(self.mesh.cells.shape[0])
             for cell_inds in self.mesh.layer_cell_inds:
-                self._H2Os[cell_inds] = np.minimum.accumulate(self.maxH2Os[cell_inds], axis=1)
-        return self._H2Os
+                self._c_s_H2Os[cell_inds] = np.minimum.accumulate(self.max_c_s_H2O[cell_inds], axis=1)
+        return self._c_s_H2Os
     
     @property
     def H2O_fluxes(self):
@@ -417,7 +416,7 @@ class SlabDehydration:
             i = 0
             for cell_inds in self.mesh.layer_cell_inds:
                 for sub_cell_inds in cell_inds:
-                    self._H2O_fluxes[sub_cell_inds] = self.H2Os[sub_cell_inds]*thicknesses[i]*self.rhom*self.Vs
+                    self._H2O_fluxes[sub_cell_inds] = self.c_s_H2Os[sub_cell_inds]*thicknesses[i]*self.rhom*self.Vs
                     i += 1
         return self._H2O_fluxes
 
@@ -494,6 +493,40 @@ class SlabDehydration:
         pcm = ax.pcolormesh(X, Y, C, **mpl_kwargs)
         return pcm
 
+# %% [markdown]
+# ## Demonstration
+
+# %%
+# name = "03_British_Columbia"
+# resscale = 1.0
+
+# %%
+# szdict = allsz_params[name]
+# print("{}:".format(name))
+# print("{:<20} {:<10}".format('Key','Value'))
+# print("-"*85)
+# for k, v in allsz_params[name].items():
+#     if v is not None: print("{:<20} {}".format(k, v))
+
+# %%
+# slab = create_slab(szdict['xs'], szdict['ys'], resscale, szdict['lc_depth'])
+# _ = plot_slab(slab)
+
+# %%
+# zipfilename = pathlib.Path(os.path.join(basedir, os.path.pardir, os.path.pardir, "data", "vankeken_wilson_peps_2023_TF_lowres_minimal.zip"))
+# if not zipfilename.is_file():
+#     zipfileurl = 'https://zenodo.org/records/13234021/files/vankeken_wilson_peps_2023_TF_lowres_minimal.zip'
+#     r = requests.get(zipfileurl, allow_redirects=True)
+#     open(zipfilename, 'wb').write(r.content)
+# assert hashlib.md5(open(zipfilename, 'rb').read()).hexdigest() == 'a8eca6220f9bee091e41a680d502fe0d'
+
+# %%
+# tffilename = os.path.join('vankeken_wilson_peps_2023_TF_lowres_minimal', 'sz_suite_td', szdict['dirname']+'_minres_2.00_cfl_2.00.vtu')
+# tffilepath = os.path.join(basedir, os.path.pardir, os.path.pardir, 'data')
+# with zipfile.ZipFile(zipfilename, 'r') as z:
+#     z.extract(tffilename, path=tffilepath)
+# tfgrid = pv.get_reader(os.path.join(tffilepath, tffilename)).read()
+
 # %%
 # dmm_thickness = 2.0
 #
@@ -508,24 +541,10 @@ class SlabDehydration:
 #                  -dmm_thickness  # subslab mantle
 #                 ]
 #
-# csv_path = os.path.join(os.pardir, os.pardir, 'data', 'perple_x_v7.1.9', 'abers_25')
-# layer_h2os = [
-#     # PerpleXGrid(csv_file=os.path.join(csv_path, 'DMMdry_25_h2o.csv')),
-#     PerpleXGrid(csv_file=os.path.join(csv_path, szdict['sed_type']+'_h2o.csv')),
-#     PerpleXGrid(csv_file=os.path.join(csv_path, 'upvolc_25_h2o.csv')),
-#     PerpleXGrid(csv_file=os.path.join(csv_path, 'lovolc_25_h2o.csv')),
-#     PerpleXGrid(csv_file=os.path.join(csv_path, 'dike_25_h2o.csv')),
-#     PerpleXGrid(csv_file=os.path.join(csv_path, 'gabbro_25_h2o.csv')),
-#     PerpleXGrid(csv_file=os.path.join(csv_path, 'DMMdamp_25_h2o.csv'))
-# ]
+# layer_names = [szdict['sed_type'], 'upvolc_25', 'lovolc_25', 'dike_25', 'gabbro_25', 'DMMdamp_25']
 #
-# # layer_tres = [
-# #     # None,
-# #     None,
-# #     None,
-# #     None,
-# #     1.4,
-# # ]
+# data_folder = os.path.join(basedir, os.pardir, "data", "perple_x_v7.1.9", 'abers_25')
+# layer_h2os = [PerpleXGrid(csv_file=os.path.join(data_folder, basename+'_h2o.csv')) for basename in layer_names]
 
 # %%
 # sres = 1.0
@@ -553,13 +572,13 @@ class SlabDehydration:
 
 # %%
 # fig, ax = pl.subplots(figsize=(20,20))
-# testslab.plot_st(ax, C=testslab.maxH2Os, cmap = 'coolwarm', edgecolor = 'none', linewidth=0.5, shading='flat')
+# testslab.plot_st(ax, C=testslab.max_c_s_H2O, cmap = 'coolwarm', edgecolor = 'none', linewidth=0.5, shading='flat')
 # ax.set_aspect(10.0)
 # fig.show()
 
 # %%
 # fig, ax = pl.subplots(figsize=(20,20))
-# testslab.plot_st(ax, C=testslab.H2Os, cmap = 'coolwarm', edgecolor = 'none', linewidth=0.5, shading='flat')
+# testslab.plot_st(ax, C=testslab.c_s_H2Os, cmap = 'coolwarm', edgecolor = 'none', linewidth=0.5, shading='flat')
 # ax.set_aspect(10.0)
 # fig.show()
 
@@ -606,6 +625,5 @@ class SlabDehydration:
 # indices = np.argsort(-testslab.mesh.dof_xys[:,1])
 # ax.plot(testslab.total_cumulative_H2O_losses/1000.0, testslab.mesh.dof_xys[indices,1])
 
-# %% tags=["active-ipynb-py"]
-
-# %% tags=["active-ipynb-py"]
+# %%
+#

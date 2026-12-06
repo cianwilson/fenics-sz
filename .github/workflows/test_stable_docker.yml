@@ -57,6 +57,12 @@ jobs:
         working-directory: notebooks/03_sz_problems
         run: |
             jupyter execute 3.4b_sz_benchmark.ipynb
+      
+      - name: Test fluid_release
+        working-directory: notebooks/05_fluid_release
+        run: |
+            jupyter execute 5.2b_perplex_grids.ipynb
+            jupyter execute 5.2c_slab_release_lookup.ipynb
 
       - name: Install package
         working-directory: python

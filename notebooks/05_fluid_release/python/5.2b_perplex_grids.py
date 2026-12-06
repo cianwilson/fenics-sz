@@ -26,12 +26,12 @@
 # \end{equation}
 # as a function of temperature, $T$, and lithostatic pressure, $P_l$, given some bulk composition, $c_b^k$.
 #
-# Here we use Perple_X to generate pseudosections of $c_s^\text{H$_2$O}(T, P_l; c_b^k)$.
+# Here we use Perple_X to generate pseudosections of $c_s^\mathrm{H_2O}(T, P_l; c_b^k)$.
 
 # %% [markdown]
 # ## Implementation
 #
-# We will implement a class to calculate $c_s^\text{H$_2$O}$ as a function of temperature and pressure.  As this calculation is at a fixed bulk composition we will use a lookup table approach, precalculating the values of $c_s^\text{H$_2$O}$ and then interpolating them to the requested temperature and pressure.  The precalculation will be done using a subprocess call to Perple_X but as this is a time-consuming process we will also allow the lookup table to be loaded from a pre-computed file.
+# We will implement a class to calculate $c_s^\mathrm{H_2O}$ as a function of temperature and pressure.  As this calculation is at a fixed bulk composition we will use a lookup table approach, precalculating the values of $c_s^\mathrm{H_2O}$ and then interpolating them to the requested temperature and pressure.  The precalculation will be done using a subprocess call to Perple_X but as this is a time-consuming process we will also allow the lookup table to be loaded from a pre-computed file.
 
 # %% [markdown]
 # ### Preamble

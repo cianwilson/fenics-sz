@@ -319,6 +319,19 @@ parts:
             title: 55 E Aleutians
           - file: notebooks/04_global_suites/4.3b_time_dependent/56_Calabria
             title: 56 Calabria
+  - caption: Slab Fluid Release
+    chapters:
+      - file: notebooks/05_fluid_release/5.1_fluid_release_intro
+        title: Introduction
+      - file:  notebooks/05_fluid_release/5.2a_lookup_intro
+        title: Dehydration
+        sections:
+          - file: notebooks/05_fluid_release/5.2b_perplex_grids
+            title: Perple_X
+          - file: notebooks/05_fluid_release/5.2c_slab_release_lookup
+            title: Slab Release
+          - file: notebooks/05_fluid_release/5.2d_global_release_lookup
+            title: Global Suite
   - caption: Further Applications
     chapters:
       - file: notebooks/applications/a.1_applications_intro

@@ -17,6 +17,7 @@ env:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
 
@@ -66,6 +67,21 @@ jobs:
                 command -v $exe-v$v || { echo "$exe-v$v not found"; exit 1; }
               done
             done
+
+      # TEMPORARY: diagnosing MPI (UCX) initialization failures seen after adding Perple_X to the conda env
+      - name: Diagnose MPI init
+        continue-on-error: true
+        run: |
+            conda list | grep -E "^(ucx|rdma-core|libfabric|libnl|mpich|libgcc|libstdcxx|gcc|gfortran|binutils|sysroot) " || true
+            env | grep -E "^(CC|CXX|FC|CFLAGS|CXXFLAGS|FFLAGS|CPPFLAGS|LDFLAGS|HOST|CONDA_BUILD_SYSROOT|UCX_.*|MPIR_.*|FI_.*)=" || true
+            echo "--- default"
+            python -c "from mpi4py import MPI; print(MPI.Get_library_version())" && echo "OK default" || true
+            echo "--- UCX_LOG_LEVEL=info"
+            UCX_LOG_LEVEL=info python -c "from mpi4py import MPI" && echo "OK with UCX_LOG_LEVEL=info" || true
+            echo "--- without compiler env vars"
+            env -u CC -u CXX -u FC -u CFLAGS -u CPPFLAGS -u LDFLAGS -u CXXFLAGS -u FFLAGS -u HOST -u CONDA_BUILD_SYSROOT python -c "from mpi4py import MPI" && echo "OK without compiler env vars" || true
+            echo "--- UCX_TLS=self,sm,tcp"
+            UCX_TLS=self,sm,tcp python -c "from mpi4py import MPI" && echo "OK with UCX_TLS=self,sm,tcp" || true
 
       - name: Check package modules import cleanly
         run: bin/check_imports

@@ -60,6 +60,7 @@ import re
 import json
 import hashlib
 import zipfile
+import requests
 import pyvista as pv
 
 # %% [markdown]
@@ -539,6 +540,7 @@ class PerpleXGrid(PerpleXGrid):
 # axs[0].set_ylabel(r"P (GPa)")
 # cbar = fig.colorbar(c, ax=axs, label=r"$c_s^{\mathrm{H_2O}}$ (wt%)")
 # cbar.set_ticks(np.arange(vmin, vmax, 1, dtype=np.int32))
+# fig.savefig(output_folder / 'example_pseudosections.png', dpi=400)
 
 # %% [markdown]
 # This is a visual representation of how different slabs travel different P-T paths and cross different parts of the pseudosection.  In the [next notebook](./5.2c_slab_release_lookup.ipynb) we will design a class to represent the slab and quantify its fluid release using the same thermodynamic models as demonstrated here.

@@ -11,10 +11,16 @@ dependencies:
   - h5py==3.13.0
   - gmsh==4.13.1
   - python-gmsh==4.13.1
+  # compilers for building Perple_X (see perplex below)
+  - gfortran
+  - make
   - pip:
     - jupyterlab==4.2.5
     - pyvista==0.47.3
     - scipy==1.14.1
     - -r requirements.txt
+    # downloads and compiles Perple_X v6.9.1 and v7.1.9 (as in docker/Dockerfile), installing
+    # build-vX, vertex-vX, werami-vX and meemum-vX into the environment's bin directory
+    - ./perplex
 variables:
   OMP_NUM_THREADS: '1'

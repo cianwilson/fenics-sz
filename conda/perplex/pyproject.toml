@@ -1,0 +1,9 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fenics-sz-perplex"
+version = "0.1.0"
+description = "Builds the Perple_X executables (build, vertex, werami, meemum) used by fenics-sz, installed with version suffixes (e.g. werami-v7.1.9)."
+requires-python = ">=3.9"

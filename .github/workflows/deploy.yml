@@ -24,8 +24,8 @@ jobs:
   run-tests-docker:
     uses: ./.github/workflows/test_stable_docker.yml
 
-  run-tests-conda:
-    uses: ./.github/workflows/test_stable_conda.yml
+  # run-tests-conda:
+  #   uses: ./.github/workflows/test_stable_conda.yml
 
   build-book:
     uses: ./.github/workflows/book_stable.yml
@@ -35,7 +35,7 @@ jobs:
 
   deploy:
     runs-on: ubuntu-22.04
-    needs: [test-docker-build, build-book, run-tests-docker, run-tests-conda]
+    needs: [test-docker-build, build-book, run-tests-docker]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -767,7 +767,7 @@ class SlabDehydration(SlabDehydration):
 # nszs = len(sznames)
 # # fields to plot in each column: (slabmodel attribute, colorbar label, scale, cmap, log scale?)
 # fields = [('c_s_H2Os', r'$c_s^{\mathrm{H_2O}}$ (wt%)', 100, 'Blues', False), 
-#           ('free_H2O_sources', r'free water source (Tg/Myr/m)', 1.e-3, 'GnBu', True)]
+#           ('free_H2O_sources', r'free H$_2$O source (Tg/Myr/m)', 1.e-3, 'GnBu', True)]
 # # number of decades shown below the maximum on log scale colorbars
 # log_decades = 4
 # ncols = len(fields)

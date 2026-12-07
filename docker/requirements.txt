@@ -10,3 +10,4 @@ pygmt==0.15.0
 wurlitzer==3.1.1
 jupytext @ git+https://github.com/cianwilson/jupytext.git@default_cell_active
 imageio==2.37.3
+shapely==2.1.2

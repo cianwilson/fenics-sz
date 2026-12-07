@@ -33,30 +33,44 @@ jobs:
   build-paper:
     uses: ./.github/workflows/build_paper.yml
 
-  deploy:
+  upload-pages:
     runs-on: ubuntu-22.04
     needs: [test-docker-build, build-book, run-tests-docker]
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
-
       - name: Download docs artifact
         uses: actions/download-artifact@v7
         with:
           name: webpage
           path: "./public"
 
+      # Re-run attempts share the run's artifacts, so remove any github-pages
+      # artifact left by an earlier attempt (deploy-pages fails if it finds more than one).
+      - name: Delete stale page artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=github-pages" \
+            --jq '.artifacts[].id' \
+            | xargs -r -I{} gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/{}"
+
       - name: Upload page artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: "./public"
+
+  # Deploy in a separate job so the github-pages artifact is visible
+  # to the artifacts API before deploy-pages looks it up.
+  deploy:
+    runs-on: ubuntu-22.04
+    needs: upload-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
 
       - name: Deploy coverage report to GH Pages
         id: deployment
